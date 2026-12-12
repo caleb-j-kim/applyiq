@@ -1,6 +1,6 @@
 import { Canvas, extend, useFrame, useThree } from '@react-three/fiber';
 import { useAspect, useTexture } from '@react-three/drei';
-import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
+import { Component, useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
 import * as THREE from 'three/webgpu';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 import type { Mesh } from 'three';
@@ -25,10 +25,27 @@ import {
 
 import { cn } from '@/lib/utils';
 
-const DEFAULT_TEXTUREMAP = { src: 'https://i.postimg.cc/XYwvXN8D/img-4.png' };
-const DEFAULT_DEPTHMAP = { src: 'https://i.postimg.cc/2SHKQh2q/raw-4.webp' };
+// Self-hosted: the original postimg.cc copies started sending a duplicated CORS header,
+// which failed the texture load and blanked the whole app.
+const DEFAULT_TEXTUREMAP = { src: '/hero-texture.png' };
+const DEFAULT_DEPTHMAP = { src: '/hero-depth.webp' };
 
 extend(THREE as any);
+
+// A failed texture load or missing WebGPU support throws inside <Canvas>; without this
+// boundary React unmounts the entire app (white page). With it, only the effect disappears.
+class CanvasErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    console.error('Hero canvas failed to render:', error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 // Post Processing component: adds bloom + an animated red scan-line sweep.
 const PostProcessing = ({
@@ -274,6 +291,7 @@ export const HeroFuturistic = ({
         </span>
       </button>
 
+      <CanvasErrorBoundary>
       <Canvas
         className="absolute inset-0 z-10"
         flat
@@ -286,6 +304,7 @@ export const HeroFuturistic = ({
         <PostProcessing fullScreenEffect={fullScreenEffect} />
         <Scene textureSrc={textureSrc} depthSrc={depthSrc} />
       </Canvas>
+      </CanvasErrorBoundary>
     </div>
   );
 };
